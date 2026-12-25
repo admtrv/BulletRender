@@ -17,7 +17,7 @@ namespace render {
 // paths relative to .mtl
 static std::string beside(const std::filesystem::path& directory, const std::string& name)
 {
-    return name.empty() ? std::string{} : (directory / name).string();
+    return name.empty() ? std::string{} : (directory / name).generic_string();
 }
 
 std::vector<MaterialImport> decodeMtl(const std::string& text, const std::string& directory)

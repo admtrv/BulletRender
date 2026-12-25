@@ -2,7 +2,7 @@
     <img src="docs/images/BulletRender.png" alt="BulletRender Logo" width="350">
 </p>
 
-Small but complete C/C++ and OpenGL 3D graphics engine. It works as a standalone graphics library that can be plugged into any project that needs rendering, this way it serves as a submodule of the game engine [BulletEngine](https://github.com/admtrv/BulletEngine). It can also be used independently as a standalone editor tool.
+Small but complete 3D graphics engine in C++ and OpenGL. It works as a standalone graphics library that can be plugged into any project that needs rendering, this way it serves as a submodule of the game engine [BulletEngine](https://github.com/admtrv/BulletEngine). It can also be used independently as a standalone editor tool.
 
 Until now it grew on its own, in a vacuum, though always with the game engine in mind. From here it grows alongside it, driven by what the engine turns out to need.
 

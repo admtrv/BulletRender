@@ -4,6 +4,7 @@
 
 #include "File.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
@@ -36,6 +37,17 @@ std::optional<std::string> readText(const std::string& path)
     const std::optional<std::vector<unsigned char>> bytes = readFile(path);
 
     return bytes ? std::optional<std::string>(std::in_place, bytes->begin(), bytes->end()) : std::nullopt;
+}
+
+std::string getHomeFolder()
+{
+#ifdef _WIN32
+    const char* home = std::getenv("USERPROFILE");
+#else
+    const char* home = std::getenv("HOME");
+#endif
+
+    return home ? home : std::filesystem::temp_directory_path().string();
 }
 
 } // namespace utils

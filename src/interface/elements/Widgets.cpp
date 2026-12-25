@@ -6,6 +6,7 @@
 
 #include "Colors.h"
 #include "Config.h"
+#include "utils/File.h"
 
 #include "imgui_stdlib.h"
 
@@ -398,10 +399,11 @@ static std::vector<fs::directory_entry> listFolder(const fs::path& folder)
         entries.push_back(entry);
     }
 
-    std::sort(entries.begin(), entries.end(), [](const fs::directory_entry& a, const fs::directory_entry& b) {
-        const bool leftFolder = a.is_directory();
+    // windows home has folders without access, is_directory throws there
+    std::sort(entries.begin(), entries.end(), [&error](const fs::directory_entry& a, const fs::directory_entry& b) {
+        const bool leftFolder = a.is_directory(error);
 
-        return leftFolder == b.is_directory() ? a.path().filename() < b.path().filename() : leftFolder;
+        return leftFolder == b.is_directory(error) ? a.path().filename() < b.path().filename() : leftFolder;
     });
 
     return entries;
@@ -416,7 +418,8 @@ static void browserRow(TreeView& tree, BrowserState& state, const fs::directory_
     }
 
     const std::string path = entry.path().string();
-    const bool directory = entry.is_directory();
+    std::error_code error;
+    const bool directory = entry.is_directory(error);
     // shut until asked, walking whole filesystem would cost frame
     const bool open = state.opened.count(path) != 0;
 
@@ -452,8 +455,7 @@ bool fileBrowser(const char* id, BrowserState& state, std::string& picked)
     // opens where it was told to, home when nothing said otherwise
     if (state.root[0] == '\0')
     {
-        const char* home = std::getenv("HOME");
-        std::snprintf(state.root, sizeof(state.root), "%s", home ? home : ".");
+        std::snprintf(state.root, sizeof(state.root), "%s", utils::getHomeFolder().c_str());
     }
 
     if (!ImGui::IsPopupOpen(id))
