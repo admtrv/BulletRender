@@ -1,22 +1,22 @@
 # Embed.cmake
 
-# files -> byte arrays, found by name
+# files -> source with lookup function
+function(embed OUTPUT PATTERN HEADER FUNCTION)
+    file(GLOB FILES CONFIGURE_DEPENDS ${PATTERN})
 
-file(GLOB FILES ${PATTERN})
-list(SORT FILES)
+    set(SCRIPT ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/EmbedScript.cmake)
+    set(TEMPLATE ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/Embed.cpp.in)
 
-set(ARRAYS "")
-set(ENTRIES "")
-
-foreach(FILE ${FILES})
-    get_filename_component(NAME ${FILE} NAME)
-    string(MAKE_C_IDENTIFIER ${NAME} SYMBOL)
-
-    file(READ ${FILE} BYTES HEX)
-    string(REGEX REPLACE "(..)" "0x\\1," BYTES "${BYTES}")
-
-    string(APPEND ARRAYS "static const unsigned char ${SYMBOL}[] = {${BYTES}};\n")
-    string(APPEND ENTRIES "    {\"${NAME}\", {reinterpret_cast<const char*>(${SYMBOL}), sizeof(${SYMBOL})}},\n")
-endforeach()
-
-configure_file(${CMAKE_CURRENT_LIST_DIR}/Embed.cpp.in ${OUTPUT} @ONLY)
+    add_custom_command(
+        OUTPUT ${OUTPUT}
+        COMMAND ${CMAKE_COMMAND}
+                -DPATTERN=${PATTERN}
+                -DHEADER=${HEADER}
+                -DFUNCTION=${FUNCTION}
+                -DOUTPUT=${OUTPUT}
+                -P ${SCRIPT}
+        DEPENDS ${FILES} ${SCRIPT} ${TEMPLATE}
+        COMMENT "Embedding ${PATTERN}"
+        VERBATIM
+    )
+endfunction()
