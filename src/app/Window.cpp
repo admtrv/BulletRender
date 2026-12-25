@@ -6,6 +6,7 @@
 
 #include <GLFW/glfw3.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 
@@ -23,12 +24,39 @@ namespace app {
 // Linux: env hints PRIME offload / Mesa to use the discrete GPU
 static void preferHighPerfGpuHint()
 {
-#ifndef _WIN32
+#ifdef __linux__
     setenv("__NV_PRIME_RENDER_OFFLOAD", "1", 0);
     setenv("__GLX_VENDOR_LIBRARY_NAME", "nvidia", 0);
     setenv("__VK_LAYER_NV_optimus",     "NVIDIA_only", 0);
     setenv("DRI_PRIME",                 "1", 0);
 #endif
+}
+
+// too big window gets cut by system, aspect lost
+static void fitToScreen(GLFWwindow* window, int width, int height)
+{
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+
+    if (!monitor)
+    {
+        return;
+    }
+
+    int areaX, areaY, areaWidth, areaHeight;
+    glfwGetMonitorWorkarea(monitor, &areaX, &areaY, &areaWidth, &areaHeight);
+
+    int left, top, right, bottom;
+    glfwGetWindowFrameSize(window, &left, &top, &right, &bottom);
+
+    const float scale = std::min(float(areaWidth - left - right) / float(width), float(areaHeight - top - bottom) / float(height));
+
+    if (scale <= 0.0f || scale >= 1.0f)
+    {
+        return;
+    }
+
+    glfwSetWindowSize(window, int(float(width) * scale), int(float(height) * scale));
+    glfwSetWindowPos(window, areaX + left, areaY + top);
 }
 
 GLFWwindow *Window::s_Window = nullptr;
@@ -64,6 +92,11 @@ bool Window::init(const WindowConfig& cfg)
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, config::OpenGLMajor);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, config::OpenGLMinor);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+    glfwWindowHint(GLFW_SCALE_FRAMEBUFFER, cfg.highDpi ? GLFW_TRUE : GLFW_FALSE);
+
+#ifdef __APPLE__
+    glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);     // no core profile otherwise
+#endif
 
     // resizable
     glfwWindowHint(GLFW_RESIZABLE, cfg.resizable ? GLFW_TRUE : GLFW_FALSE);
@@ -89,6 +122,11 @@ bool Window::init(const WindowConfig& cfg)
         std::cerr << "Failed to create GLFW window\n";
         glfwTerminate();
         return false;
+    }
+
+    if (!monitor)
+    {
+        fitToScreen(s_Window, width, height);
     }
 
     glfwMakeContextCurrent(s_Window);

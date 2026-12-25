@@ -1,4 +1,4 @@
-#version 460
+#version 410
 
 in vec2 vUv;
 in vec4 vColor;

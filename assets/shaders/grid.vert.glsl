@@ -1,4 +1,4 @@
-#version 460
+#version 410
 
 const vec2 V[3] = vec2[3](
     vec2(-1.0, -1.0),

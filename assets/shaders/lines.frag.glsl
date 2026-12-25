@@ -1,4 +1,4 @@
-#version 460
+#version 410
 
 in vec3 vColor;
 layout(location=0) out vec4 FragColor;

@@ -86,13 +86,11 @@ void Editor::updateFrameRate(float dt)
 // pinned right at full height, only width is dragged
 void Editor::placePanel()
 {
-    int width = 0;
-    int height = 0;
-    app::Window::getSize(width, height);
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
 
-    ImGui::SetNextWindowSize({m_panelWidth, static_cast<float>(height)}, ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints({PANEL_WIDTH_MINIMUM, static_cast<float>(height)}, {static_cast<float>(width), static_cast<float>(height)});
-    ImGui::SetNextWindowPos({static_cast<float>(width) - m_panelWidth, 0.0f});
+    ImGui::SetNextWindowSize({m_panelWidth, size.y}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints({PANEL_WIDTH_MINIMUM, size.y}, size);
+    ImGui::SetNextWindowPos({size.x - m_panelWidth, 0.0f});
 }
 
 } // namespace interface

@@ -69,19 +69,37 @@ target_include_directories(${LIB_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 # suffix on target only
 set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 
+# gcc fails on cocoa headers
+if(APPLE)
+    set(CMAKE_OBJC_COMPILER /usr/bin/clang CACHE FILEPATH "")
+    set(CMAKE_OBJCXX_COMPILER /usr/bin/clang++ CACHE FILEPATH "")
+    enable_language(OBJC OBJCXX)
+endif()
+
 # ImGui library
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui)
+
+# objects, otherwise objcxx picks linker
+add_library(imgui_glfw OBJECT ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp)
+target_include_directories(imgui_glfw PRIVATE ${IMGUI_DIR})
+target_link_libraries(imgui_glfw PRIVATE glfw)
+
+if(APPLE)
+    set_source_files_properties(${IMGUI_DIR}/backends/imgui_impl_glfw.cpp PROPERTIES LANGUAGE OBJCXX)
+endif()
+
 add_library(imgui STATIC
     ${IMGUI_DIR}/imgui.cpp
     ${IMGUI_DIR}/imgui_demo.cpp
     ${IMGUI_DIR}/imgui_draw.cpp
     ${IMGUI_DIR}/imgui_tables.cpp
     ${IMGUI_DIR}/imgui_widgets.cpp
-    ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
+    $<TARGET_OBJECTS:imgui_glfw>
     ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
     ${IMGUI_DIR}/misc/cpp/imgui_stdlib.cpp
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/misc/cpp)
+target_link_libraries(imgui PUBLIC glfw)
 
 # interface library
 set(INTERFACE_NAME ${PROJECT_NAME}InterfaceLib)
@@ -104,11 +122,27 @@ set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
 set(GLFW_LIBRARY_TYPE STATIC CACHE STRING "" FORCE)
 add_subdirectory(external/glfw)
+
+if(APPLE)
+    get_target_property(GLFW_SOURCES glfw SOURCES)
+    list(FILTER GLFW_SOURCES INCLUDE REGEX "\\.c$")
+    list(TRANSFORM GLFW_SOURCES PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/external/glfw/src/)
+    set_source_files_properties(${GLFW_SOURCES} TARGET_DIRECTORY glfw PROPERTIES LANGUAGE OBJC)
+endif()
+
 target_link_libraries(${LIB_NAME} PUBLIC glfw)
 
 # linking glm
 find_package(glm REQUIRED)
-target_link_libraries(${LIB_NAME} PUBLIC glm::glm)
+
+# no shared glm on user machine
+if(TARGET glm::glm-header-only)
+    target_link_libraries(${LIB_NAME} PUBLIC glm::glm-header-only)
+else()
+    target_link_libraries(${LIB_NAME} PUBLIC glm::glm)
+endif()
+
+target_compile_definitions(${LIB_NAME} PUBLIC GLM_ENABLE_EXPERIMENTAL)     # gtx
 
 # tinyobjloader library
 add_library(tinyobjloader STATIC ${CMAKE_CURRENT_SOURCE_DIR}/external/tinyobjloader/tiny_obj_loader.cc)

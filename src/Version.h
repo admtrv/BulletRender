@@ -6,6 +6,6 @@
 
 namespace BulletRender {
 
-inline constexpr const char* VERSION = "1.18.0";
+inline constexpr const char* VERSION = "1.19.0";
 
 } // namespace BulletRender

@@ -115,7 +115,10 @@ void Lines::render(const scene::Scene& scene)
     glBindBuffer(GL_ARRAY_BUFFER, m_Vbo);
     glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(m_vertices.size() * sizeof(LineVertex)), m_vertices.data(), GL_DYNAMIC_DRAW);
 
+    // error on macos, always 1 px
+#ifndef __APPLE__
     glLineWidth(m_thickness);
+#endif
     glDrawArrays(GL_LINES, 0, (GLint)m_vertices.size());
     glBindVertexArray(0);
 

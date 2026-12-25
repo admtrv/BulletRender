@@ -24,7 +24,7 @@ Until now it grew on its own, in a vacuum, though always with the game engine in
 
 ## Dependencies
 
-Requires C++20 and an OpenGL-capable graphics stack.
+Requires C++20 and OpenGL 4.6, 4.1 on macOS.
 
 System libraries, expected to be installed:
 
