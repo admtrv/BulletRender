@@ -11,11 +11,9 @@
 namespace BulletRender {
 namespace interface {
 
-// how much of tab hierarchy may take
 constexpr float HIERARCHY_FRACTION_MINIMUM = 0.15f;
 constexpr float HIERARCHY_FRACTION_MAXIMUM = 0.85f;
 
-// tree on top, selection below, draggable gap splits height
 void Editor::drawScene()
 {
     drawHierarchy();

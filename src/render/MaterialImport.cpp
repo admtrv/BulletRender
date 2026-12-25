@@ -7,29 +7,27 @@
 #include "tiny_obj_loader.h"
 
 #include <filesystem>
-#include <fstream>
+#include <sstream>
 #include <iostream>
 #include <map>
 
 namespace BulletRender {
 namespace render {
 
-// .mtl names its pictures relative to itself
+// paths relative to .mtl
 static std::string beside(const std::filesystem::path& directory, const std::string& name)
 {
     return name.empty() ? std::string{} : (directory / name).string();
 }
 
-std::vector<MaterialImport> readMtl(const std::string& path)
+std::vector<MaterialImport> decodeMtl(const std::string& text, const std::string& directory)
 {
-    std::ifstream file(path);
-
-    // model need not come with one, then there is simply nothing to take
-    if (!file)
+    if (text.empty())
     {
         return {};
     }
 
+    std::istringstream file(text);
     std::map<std::string, int> index;
     std::vector<tinyobj::material_t> parsed;
 
@@ -43,8 +41,6 @@ std::vector<MaterialImport> readMtl(const std::string& path)
         std::cerr << "mtl error: " << error << '\n';
         return {};
     }
-
-    const std::filesystem::path directory = std::filesystem::path(path).parent_path();
 
     std::vector<MaterialImport> materials;
     materials.reserve(parsed.size());
@@ -64,7 +60,7 @@ std::vector<MaterialImport> readMtl(const std::string& path)
         material.specularTexture = beside(directory, entry.specular_texname);
         material.emissiveTexture = beside(directory, entry.emissive_texname);
 
-        // bump and norm both stand for the same slot, whichever the exporter wrote
+        // bump or norm, depends on exporter
         material.normalTexture = beside(directory, entry.normal_texname.empty() ? entry.bump_texname : entry.normal_texname);
 
         materials.push_back(std::move(material));

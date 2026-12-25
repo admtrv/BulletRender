@@ -11,6 +11,7 @@
 #include "app/Window.h"
 #include "render/Renderer.h"
 #include "render/textures/CubeMapLoader.h"
+#include "utils/File.h"
 
 #include <array>
 
@@ -20,9 +21,9 @@ namespace BulletRender {
 namespace interface {
 
 // frame
-constexpr int FRAME_LIMIT_MINIMUM = 15;         // below this panel becomes hard to use
+constexpr int FRAME_LIMIT_MINIMUM = 15;
 constexpr int FRAME_LIMIT_MAXIMUM = 240;
-constexpr int FRAME_LIMIT_DEFAULT = 120;        // what turning limit back on falls to
+constexpr int FRAME_LIMIT_DEFAULT = 120;
 
 // interface
 constexpr float UI_SCALE_MINIMUM = 0.8f;
@@ -58,11 +59,9 @@ void Editor::drawFrameSection(float dt)
         app::Window::setVSync(vsync);
     }
 
-    // vsync already paces frames, limiter would fight it
+    // vsync already paces frames
     ImGui::BeginDisabled(vsync);
 
-    // unlimited is own toggle, dragging through single digit rates
-    // would freeze ui with no way back
     int limit = app::Loop::getFrameRateLimit();
 
     bool unlimited = limit <= 0;
@@ -95,7 +94,7 @@ void Editor::drawInterfaceSection()
     {
         Fonts::setScale(m_uiScale);
 
-        // captions grow with font, column follows or they overlap control
+        // column grows with font
         LABEL_COLUMN_WIDTH = LABEL_COLUMN_BASE * m_uiScale;
     }
 }
@@ -137,7 +136,6 @@ void Editor::drawEnvironmentSection()
         applyBackground();
     }
 
-    // slot taken or emptied, either way sky is built anew from what is left
     const auto slotChanged = [this](const char* label, AssetFieldState& slot) {
         const bool filled = slot.path[0] != '\0';
 
@@ -184,7 +182,7 @@ void Editor::applyBackground()
 
     if (m_skyLayout == SkyLayout::Cross && m_crossField.path[0] != '\0')
     {
-        m_skybox->setCubeMap(render::CubeMapLoader::upload(render::CubeMapLoader::readCross(m_crossField.path)));
+        m_skybox->setCubeMap(render::CubeMapLoader::upload(render::CubeMapLoader::decodeCross(utils::readFile(m_crossField.path).value_or(std::vector<unsigned char>{}), m_crossField.path)));
         m_skybox->setEnabled(true);
 
         return;
@@ -192,7 +190,8 @@ void Editor::applyBackground()
 
     if (m_skyLayout == SkyLayout::Faces)
     {
-        std::array<std::string, render::CUBE_FACE_COUNT> faces;
+        std::array<std::vector<unsigned char>, render::CUBE_FACE_COUNT> faces;
+        std::array<std::string, render::CUBE_FACE_COUNT> names;
 
         for (int face = 0; face < render::CUBE_FACE_COUNT; face++)
         {
@@ -202,10 +201,11 @@ void Editor::applyBackground()
                 return;
             }
 
-            faces[face] = m_faceFields[face].path;
+            names[face] = m_faceFields[face].path;
+            faces[face] = utils::readFile(names[face]).value_or(std::vector<unsigned char>{});
         }
 
-        m_skybox->setCubeMap(render::CubeMapLoader::upload(render::CubeMapLoader::readFaces(faces)));
+        m_skybox->setCubeMap(render::CubeMapLoader::upload(render::CubeMapLoader::decodeFaces(faces, names)));
         m_skybox->setEnabled(true);
 
         return;
@@ -223,7 +223,6 @@ void Editor::drawDebugSection()
 
     checkboxField("Show gizmos", m_showDebug);
 
-    // individual gizmos mean nothing while overlay is off
     ImGui::BeginDisabled(!m_showDebug);
 
     bool transforms = m_debug.getShowTransforms();

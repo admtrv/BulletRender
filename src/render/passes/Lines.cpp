@@ -3,6 +3,7 @@
  */
 
 #include "Lines.h"
+#include "render/ShaderLoader.h"
 
 #include "render/Renderer.h"
 
@@ -10,7 +11,7 @@ namespace BulletRender {
 namespace render {
 
 Lines::Lines(float thicknessPx) : m_thickness(thicknessPx) {
-    m_prog = std::make_shared<GraphicsShader>(LINES_VERT_PATH, LINES_FRAG_PATH);
+    m_prog = ShaderLoader::load("lines");
     ensureGpu_();
 }
 
@@ -85,7 +86,7 @@ void Lines::render(const scene::Scene& scene)
         return;
     }
 
-    // depth state, disabled lines show through geometry
+    // off shows lines through geometry
     const GLboolean depthEnabled = glIsEnabled(GL_DEPTH_TEST);
     if (m_depthTest)
     {
@@ -118,7 +119,7 @@ void Lines::render(const scene::Scene& scene)
     glDrawArrays(GL_LINES, 0, (GLint)m_vertices.size());
     glBindVertexArray(0);
 
-    // restore whatever caller had
+    // restore state
     if (depthEnabled)
     {
         glEnable(GL_DEPTH_TEST);

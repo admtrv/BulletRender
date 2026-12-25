@@ -13,10 +13,8 @@
 namespace BulletRender {
 namespace render {
 
-#define FULLSCREEN_VERT_PATH "assets/shaders/fullscreen.vert.glsl"
-#define FULLSCREEN_FRAG_PATH "assets/shaders/fullscreen.frag.glsl"
 
-// draws a single Texture2D over the whole screen
+// texture over whole screen
 class FullscreenTexturePass final : public FullscreenPass {
 public:
     explicit FullscreenTexturePass(std::shared_ptr<Texture2D> texture);

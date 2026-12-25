@@ -8,7 +8,6 @@
 
 #include <glm/glm.hpp>
 
-#include <filesystem>
 #include <iostream>
 #include <unordered_map>
 #include <vector>
@@ -16,10 +15,10 @@
 namespace BulletRender {
 namespace scene {
 
-// squared length below this carries no direction
+// squared, below means no direction
 constexpr float LENGTH2_EPSILON = 1e-20f;
 
-// obj numbers position, normal and uv apart, a vertex is the triplet of them
+// position, normal, uv index -> vertex
 struct Corner {
     int position = -1;
     int normal = -1;
@@ -53,7 +52,7 @@ static glm::vec3 safeNormalize(const glm::vec3& vector)
     return vector * glm::inversesqrt(length2);
 }
 
-// file may carry no normals at all, then faces have to say which way they face
+// no normals in file, compute
 static void buildNormals(std::vector<Vertex>& vertices, const std::vector<unsigned>& indices)
 {
     for (Vertex& vertex : vertices)
@@ -67,7 +66,7 @@ static void buildNormals(std::vector<Vertex>& vertices, const std::vector<unsign
         Vertex& second = vertices[indices[i + 1]];
         Vertex& third = vertices[indices[i + 2]];
 
-        // cross of two edges, longer for a wider face, so it weighs more where it meets others
+        // cross length = area weight
         const glm::vec3 face = glm::cross(second.position - first.position, third.position - first.position);
 
         first.normal += face;
@@ -81,7 +80,7 @@ static void buildNormals(std::vector<Vertex>& vertices, const std::vector<unsign
     }
 }
 
-std::vector<MeshData> ObjLoader::read(const std::string& path)
+std::vector<MeshData> ObjLoader::decode(const std::string& text, const std::string& materials, const std::string& name)
 {
     tinyobj::ObjReaderConfig config;
     config.triangulate = true;
@@ -89,9 +88,9 @@ std::vector<MeshData> ObjLoader::read(const std::string& path)
 
     tinyobj::ObjReader reader;
 
-    if (!reader.ParseFromFile(path, config))
+    if (!reader.ParseFromString(text, materials, config))
     {
-        std::cerr << "obj load failed: " << path << " (" << reader.Error() << ")\n";
+        std::cerr << "obj decode failed: " << name << " (" << reader.Error() << ")\n";
         return {};
     }
 
@@ -128,7 +127,7 @@ std::vector<MeshData> ObjLoader::read(const std::string& path)
 
             if (corner.position < 0 || static_cast<size_t>(corner.position) >= positionCount)
             {
-                std::cerr << "obj vertex index out of range: " << path << "\n";
+                std::cerr << "obj vertex index out of range: " << name << "\n";
                 return {};
             }
 

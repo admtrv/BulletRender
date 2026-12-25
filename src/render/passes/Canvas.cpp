@@ -3,6 +3,7 @@
  */
 
 #include "Canvas.h"
+#include "render/ShaderLoader.h"
 
 #include "render/Renderer.h"
 
@@ -16,9 +17,9 @@ constexpr size_t VERTICES_PER_QUAD = 6;
 
 Canvas::Canvas()
 {
-    m_program = std::make_shared<GraphicsShader>(CANVAS_VERT_PATH, CANVAS_FRAG_PATH);
+    m_program = ShaderLoader::load("canvas");
 
-    // single white pixel, so plain color is image of nothing
+    // white pixel for plain color
     m_blank = std::make_unique<Texture2D>(1, 1);
 
     const unsigned char white[4] = {255, 255, 255, 255};
@@ -67,14 +68,14 @@ void Canvas::addImage(const Texture* texture, const glm::vec2& position, const g
     addQuad(texture ? texture : m_blank.get(), position, size, {0.0f, 0.0f}, {1.0f, 1.0f}, tint);
 }
 
-// reads one utf8 codepoint, moving cursor past bytes it took
+// utf8 -> codepoint
 static uint32_t nextCodepoint(const std::string& text, size_t& cursor)
 {
     const auto byte = [&text](size_t at) { return uint32_t(static_cast<unsigned char>(text[at])); };
 
     const uint32_t lead = byte(cursor++);
 
-    // leading byte says how many follow it
+    // byte count from leading byte
     int trailing = 0;
     uint32_t codepoint = lead;
 
@@ -90,7 +91,7 @@ static uint32_t nextCodepoint(const std::string& text, size_t& cursor)
     return codepoint;
 }
 
-// walks string once, handing every glyph its box, so drawing and measuring agree
+// shared by draw and measure
 template <class Step>
 static glm::vec2 walkText(Font& font, const std::string& text, float size, Step step)
 {
@@ -143,13 +144,13 @@ glm::vec2 Canvas::measureText(Font& font, const std::string& text, float size)
 
 void Canvas::addQuad(const Texture* texture, const glm::vec2& position, const glm::vec2& size, const glm::vec2& uvMin, const glm::vec2& uvMax, const glm::vec4& color, bool coverage)
 {
-    // nothing to see, and empty quad would still cost draw
+    // skip empty quads
     if (size.x <= 0.0f || size.y <= 0.0f)
     {
         return;
     }
 
-    // quads on one texture draw together, new one opens batch
+    // batch per texture
     if (m_batches.empty() || m_batches.back().texture != texture)
     {
         m_batches.push_back({texture, 0});
@@ -178,10 +179,10 @@ void Canvas::render(const scene::Scene&)
 
     const glm::ivec2 viewport = Renderer::getViewport();
 
-    // pixels as they are read, y running down from top left corner
+    // pixels, origin top left
     const glm::mat4 proj = glm::ortho(0.0f, float(viewport.x), float(viewport.y), 0.0f);
 
-    // flat layer sits over frame, ignoring depth scene left behind
+    // no depth test
     const GLboolean depthEnabled = glIsEnabled(GL_DEPTH_TEST);
     const GLboolean blendEnabled = glIsEnabled(GL_BLEND);
     const GLboolean cullEnabled = glIsEnabled(GL_CULL_FACE);
@@ -190,7 +191,7 @@ void Canvas::render(const scene::Scene&)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // quads wind clockwise under y running down, which gl reads as facing away
+    // clockwise quads, y down
     glDisable(GL_CULL_FACE);
 
     m_program->bind();
@@ -212,7 +213,7 @@ void Canvas::render(const scene::Scene&)
 
     glBindVertexArray(0);
 
-    // restore whatever caller had
+    // restore state
     if (depthEnabled)
     {
         glEnable(GL_DEPTH_TEST);

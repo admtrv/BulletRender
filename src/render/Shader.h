@@ -29,6 +29,8 @@ public:
     void setFloat(const char* name, float val) const;
     void setInt(const char* name, int val) const;
 
+    bool isValid() const { return m_id != 0; }
+
 protected:
     Shader() = default;
 
@@ -36,10 +38,9 @@ protected:
     Shader& operator=(const Shader&) = delete;
 
     // shared helpers for derived shader classes
-    static std::string readFile(const std::string& path);
     static unsigned compileStage(unsigned type, const char* src, const std::string& tag);
 
-    // attach the given stages, link them into m_id;
+    // stages -> m_id
     bool linkProgram(std::initializer_list<unsigned> stages, const std::string& name);
 
     unsigned m_id = 0;
@@ -51,17 +52,13 @@ private:
 // vertex + fragment stages, classic raster pipeline.
 class GraphicsShader : public Shader {
 public:
-    GraphicsShader(const std::string& vertPath, const std::string& fragPath);
-
-    bool loadFromFiles(const std::string& vertPath, const std::string& fragPath);
+    GraphicsShader(const std::string& vertex, const std::string& fragment, const std::string& name);
 };
 
 // gpu compute program, dispatched in work groups
 class ComputeShader : public Shader {
 public:
-    explicit ComputeShader(const std::string& compPath);
-
-    bool loadFromFile(const std::string& compPath);
+    ComputeShader(const std::string& source, const std::string& name);
 
     void dispatch(unsigned groupsX, unsigned groupsY = 1, unsigned groupsZ = 1) const;
     void memoryBarrier(GLbitfield bits = GL_SHADER_IMAGE_ACCESS_BARRIER_BIT) const;

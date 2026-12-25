@@ -19,17 +19,15 @@
 namespace BulletRender {
 namespace render {
 
-#define CANVAS_VERT_PATH "assets/shaders/canvas.vert.glsl"
-#define CANVAS_FRAG_PATH "assets/shaders/canvas.frag.glsl"
 
 struct CanvasVertex {
     glm::vec2 pos;
     glm::vec2 uv;
     glm::vec4 color;
-    float coverage = 0.0f;      // glyph carries alpha in red channel, image carries whole color
+    float coverage = 0.0f;     // alpha in red channel, glyphs only
 };
 
-// flat layer over frame, drawn in pixels from top left corner
+// 2d layer over frame, pixels
 //
 //   (0,0)              (w,0)
 //     +------------------+
@@ -42,22 +40,20 @@ public:
     Canvas();
     ~Canvas();
 
-    // api for frame
+    // frame
     void addRect(const glm::vec2& position, const glm::vec2& size, const glm::vec4& color);
     void addImage(const Texture* texture, const glm::vec2& position, const glm::vec2& size, const glm::vec4& tint = glm::vec4(1.0f));
 
-    // position is left end of baseline, what measure reports fits around it
+    // position = left end of baseline
     void addText(Font& font, const std::string& text, const glm::vec2& position, float size, const glm::vec4& color);
     static glm::vec2 measureText(Font& font, const std::string& text, float size);
 
     void render(const scene::Scene& scene) override;
     const char* getName() const override { return "Canvas"; }
 
-    // drops what was added, whether views drew it or not
     void endFrame();
 
 private:
-    // quads sharing texture go out in one call
     struct Batch {
         const Texture* texture = nullptr;
         size_t count = 0;               // vertices, six per quad
@@ -69,7 +65,7 @@ private:
     GLuint m_vao = 0;
     GLuint m_vbo = 0;
 
-    // stands in where quad carries color alone
+    // for plain color
     std::unique_ptr<Texture2D> m_blank;
 
     std::vector<CanvasVertex> m_vertices;

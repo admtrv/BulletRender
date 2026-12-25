@@ -26,17 +26,47 @@ list(FILTER SOURCES EXCLUDE REGEX ".*/.*build.*/.*")
 list(FILTER SOURCES EXCLUDE REGEX ".*/main\\.cpp$")
 list(FILTER SOURCES EXCLUDE REGEX ".*/external/.*")
 
-# editor screens belong to standalone tool
+# editor panels, standalone only
 file(GLOB_RECURSE EDITOR_SOURCES CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/interface/screens/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/interface/panels/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/interface/Editor.cpp")
 list(REMOVE_ITEM SOURCES ${EDITOR_SOURCES})
 
+# editor interface, not linked by game
+file(GLOB_RECURSE INTERFACE_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/interface/elements/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/interface/Layer.cpp")
+list(REMOVE_ITEM SOURCES ${INTERFACE_SOURCES})
+
+# files -> source with lookup function
+function(embed OUTPUT PATTERN HEADER FUNCTION)
+    file(GLOB FILES CONFIGURE_DEPENDS ${PATTERN})
+
+    add_custom_command(
+        OUTPUT ${OUTPUT}
+        COMMAND ${CMAKE_COMMAND}
+                -DPATTERN=${PATTERN}
+                -DHEADER=${HEADER}
+                -DFUNCTION=${FUNCTION}
+                -DOUTPUT=${OUTPUT}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake
+        DEPENDS ${FILES} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cmake ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Embed.cpp.in
+        COMMENT "Embedding ${PATTERN}"
+        VERBATIM
+    )
+endfunction()
+
+set(SHADERS_CPP ${CMAKE_CURRENT_BINARY_DIR}/generated/Shaders.cpp)
+set(FONTS_CPP ${CMAKE_CURRENT_BINARY_DIR}/generated/Fonts.cpp)
+
+embed(${SHADERS_CPP} "${CMAKE_CURRENT_SOURCE_DIR}/assets/shaders/*.glsl" render/Shaders.h BulletRender::render::builtinShader)
+embed(${FONTS_CPP} "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/*.ttf" interface/elements/Fonts.h BulletRender::interface::builtinFont)
+
 # render library
-add_library(${LIB_NAME} STATIC ${SOURCES})
+add_library(${LIB_NAME} STATIC ${SOURCES} ${SHADERS_CPP})
 target_include_directories(${LIB_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
-# the target carries the suffix, the file does not
+# suffix on target only
 set_target_properties(${LIB_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME})
 
 # ImGui library
@@ -52,7 +82,12 @@ add_library(imgui STATIC
     ${IMGUI_DIR}/misc/cpp/imgui_stdlib.cpp
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/misc/cpp)
-target_link_libraries(${LIB_NAME} PUBLIC imgui)
+
+# interface library
+set(INTERFACE_NAME ${PROJECT_NAME}InterfaceLib)
+add_library(${INTERFACE_NAME} STATIC ${INTERFACE_SOURCES} ${FONTS_CPP})
+set_target_properties(${INTERFACE_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME}Interface)
+target_link_libraries(${INTERFACE_NAME} PUBLIC ${LIB_NAME} imgui)
 
 # GLAD
 add_library(glad STATIC external/glad/src/glad.c)
@@ -63,8 +98,12 @@ target_link_libraries(${LIB_NAME} PUBLIC glad)
 find_package(OpenGL REQUIRED)
 target_link_libraries(${LIB_NAME} PUBLIC OpenGL::GL)
 
-# linking GLFW
-find_package(glfw3 REQUIRED)
+# GLFW, wayland through xwayland
+set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)
+set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+set(GLFW_LIBRARY_TYPE STATIC CACHE STRING "" FORCE)
+add_subdirectory(external/glfw)
 target_link_libraries(${LIB_NAME} PUBLIC glfw)
 
 # linking glm
@@ -102,13 +141,6 @@ option(BULLET_RENDER_BUILD_APP "build standalone app with local main.cpp" ${_def
 
 if(BULLET_RENDER_BUILD_APP)
     add_executable(${BIN_NAME} ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp ${EDITOR_SOURCES})
-    target_link_libraries(${BIN_NAME} PRIVATE ${LIB_NAME})
+    target_link_libraries(${BIN_NAME} PRIVATE ${INTERFACE_NAME})
     set_target_properties(${BIN_NAME} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-
-    # copy resources to binary after compilation
-    add_custom_command(TARGET ${BIN_NAME} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-                ${CMAKE_CURRENT_SOURCE_DIR}/assets
-                $<TARGET_FILE_DIR:${BIN_NAME}>/assets
-    )
 endif()

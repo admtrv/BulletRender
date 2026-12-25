@@ -14,13 +14,13 @@ namespace BulletRender {
 namespace render {
 
 struct TextureLoadOptions {
-    bool sRGB = false;      // pipeline stays in srgb, decoding would darken the texture
+    bool sRGB = false;     // off, pipeline in srgb
     bool generateMipmaps = true;
     bool flipVertically = false;
     SamplerConfig sampler{};
 };
 
-// unpacked file, before gl has seen any of it
+// decoded, before upload
 struct TexturePixels {
     int width = 0;
     int height = 0;
@@ -33,7 +33,7 @@ struct TexturePixels {
 
 class TextureLoader {
 public:
-    static TexturePixels read(const std::string& path, const TextureLoadOptions& options = {});
+    static TexturePixels decode(const std::vector<unsigned char>& bytes, const std::string& name, const TextureLoadOptions& options = {});
     static std::shared_ptr<Texture2D> upload(const TexturePixels& pixels);
 };
 

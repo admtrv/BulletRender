@@ -14,17 +14,17 @@
 namespace BulletRender {
 namespace scene {
 
-// one reader per format, picked by what the file is named
-std::vector<MeshData> ModelLoader::read(const std::string& path)
+// reader by extension
+std::vector<MeshData> ModelLoader::decode(const std::string& text, const std::string& materials, const std::string& name)
 {
-    const std::string extension = std::filesystem::path(path).extension().string();
+    const std::string extension = std::filesystem::path(name).extension().string();
 
     if (extension == ".obj" || extension == ".OBJ")
     {
-        return ObjLoader::read(path);
+        return ObjLoader::decode(text, materials, name);
     }
 
-    std::cerr << "no loader for model: " << path << '\n';
+    std::cerr << "no loader for model: " << name << '\n';
     return {};
 }
 

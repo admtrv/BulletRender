@@ -3,6 +3,7 @@
  */
 
 #include "WorldAxis.h"
+#include "render/ShaderLoader.h"
 
 #include "render/Renderer.h"
 #include "Colors.h"
@@ -19,7 +20,7 @@ WorldAxis::WorldAxis(bool enabled)
 {
     m_enabled = enabled;
 
-    m_prog = std::make_shared<GraphicsShader>(AXIS_VERT_PATH, AXIS_FRAG_PATH);
+    m_prog = ShaderLoader::load("axis");
     glGenVertexArrays(1, &m_Vao);
 }
 

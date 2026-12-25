@@ -3,13 +3,14 @@
  */
 
 #include "FullscreenTexturePass.h"
+#include "render/ShaderLoader.h"
 
 namespace BulletRender {
 namespace render {
 
 FullscreenTexturePass::FullscreenTexturePass(std::shared_ptr<Texture2D> texture) : m_texture(std::move(texture))
 {
-    m_shader = std::make_shared<GraphicsShader>(FULLSCREEN_VERT_PATH, FULLSCREEN_FRAG_PATH);
+    m_shader = ShaderLoader::load("fullscreen");
 }
 
 FullscreenTexturePass::FullscreenTexturePass(std::shared_ptr<Texture2D> texture, std::shared_ptr<GraphicsShader> shader) : m_texture(std::move(texture)), m_shader(std::move(shader)) {}

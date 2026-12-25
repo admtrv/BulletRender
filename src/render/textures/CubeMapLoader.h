@@ -15,7 +15,7 @@
 namespace BulletRender {
 namespace render {
 
-// six faces, before gl has texture for them
+// decoded, before upload
 struct CubeMapPixels {
     int faceSize = 0;
     std::array<std::vector<unsigned char>, CUBE_FACE_COUNT> faces;
@@ -27,12 +27,12 @@ struct CubeMapPixels {
 
 class CubeMapLoader {
 public:
-    // reading, one file per face or cross laid out 4 wide and 3 tall:
+    // six files or 4x3 cross:
     //       [+Y]
     //   [-X][+Z][+X][-Z]
     //       [-Y]
-    static CubeMapPixels readFaces(const std::array<std::string, CUBE_FACE_COUNT>& paths, const CubeMapConfig& cfg = {});
-    static CubeMapPixels readCross(const std::string& path, const CubeMapConfig& cfg = {});
+    static CubeMapPixels decodeFaces(const std::array<std::vector<unsigned char>, CUBE_FACE_COUNT>& bytes, const std::array<std::string, CUBE_FACE_COUNT>& names, const CubeMapConfig& cfg = {});
+    static CubeMapPixels decodeCross(const std::vector<unsigned char>& bytes, const std::string& name, const CubeMapConfig& cfg = {});
 
     // uploading
     static std::shared_ptr<CubeMap> upload(const CubeMapPixels& pixels);

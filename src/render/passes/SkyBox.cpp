@@ -3,6 +3,7 @@
  */
 
 #include "SkyBox.h"
+#include "render/ShaderLoader.h"
 
 #include "render/Renderer.h"
 
@@ -13,7 +14,7 @@ namespace render {
 
 SkyBox::SkyBox(std::shared_ptr<CubeMap> cubemap) : m_cubemap(std::move(cubemap))
 {
-    m_shader = std::make_shared<GraphicsShader>(SKYBOX_VERT_PATH, SKYBOX_FRAG_PATH);
+    m_shader = ShaderLoader::load("skybox");
     buildCube();
 }
 

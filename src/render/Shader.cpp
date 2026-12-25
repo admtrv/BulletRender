@@ -6,8 +6,6 @@
 
 #include "utils/Debug.h"
 
-#include <fstream>
-#include <sstream>
 #include <iostream>
 
 namespace BulletRender {
@@ -24,20 +22,6 @@ Shader::~Shader()
     }
 }
 
-std::string Shader::readFile(const std::string& path)
-{
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-    {
-        return {};
-    }
-
-    std::ostringstream ss;
-    ss << file.rdbuf();
-    return ss.str();
-}
-
-// compile shader of type
 unsigned Shader::compileStage(unsigned type, const char* src, const std::string& tag)
 {
     unsigned shader = glCreateShader(type);
@@ -161,48 +145,19 @@ void Shader::setInt(const char* name, int val) const
 
 // graphics shader
 
-GraphicsShader::GraphicsShader(const std::string& vertPath, const std::string& fragPath)
+GraphicsShader::GraphicsShader(const std::string& vertex, const std::string& fragment, const std::string& name)
 {
-    loadFromFiles(vertPath, fragPath);
-}
+    const unsigned vertexStage = compileStage(GL_VERTEX_SHADER, vertex.c_str(), name);
+    const unsigned fragmentStage = compileStage(GL_FRAGMENT_SHADER, fragment.c_str(), name);
 
-bool GraphicsShader::loadFromFiles(const std::string& vertPath, const std::string& fragPath)
-{
-    std::string vertString = readFile(vertPath);
-    std::string fragString = readFile(fragPath);
-
-    if (vertString.empty() || fragString.empty())
-    {
-        std::cerr << "cannot read " << vertPath << " or " << fragPath << "\n";
-        return false;
-    }
-
-    unsigned vertexShader = compileStage(GL_VERTEX_SHADER, vertString.c_str(), vertPath);
-    unsigned fragmentShader = compileStage(GL_FRAGMENT_SHADER, fragString.c_str(), fragPath);
-
-    return linkProgram({vertexShader, fragmentShader}, vertPath);
+    linkProgram({vertexStage, fragmentStage}, name);
 }
 
 // compute shader
 
-ComputeShader::ComputeShader(const std::string& compPath)
+ComputeShader::ComputeShader(const std::string& source, const std::string& name)
 {
-    loadFromFile(compPath);
-}
-
-bool ComputeShader::loadFromFile(const std::string& compPath)
-{
-    std::string compString = readFile(compPath);
-
-    if (compString.empty())
-    {
-        std::cerr << "cannot read " << compPath << "\n";
-        return false;
-    }
-
-    unsigned computeStage = compileStage(GL_COMPUTE_SHADER, compString.c_str(), compPath);
-
-    return linkProgram({computeStage}, compPath);
+    linkProgram({compileStage(GL_COMPUTE_SHADER, source.c_str(), name)}, name);
 }
 
 void ComputeShader::dispatch(unsigned groupsX, unsigned groupsY, unsigned groupsZ) const

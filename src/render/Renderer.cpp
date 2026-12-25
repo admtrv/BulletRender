@@ -3,6 +3,7 @@
  */
 
 #include "Renderer.h"
+#include "render/ShaderLoader.h"
 
 #include "utils/Debug.h"
 #include "app/Window.h"
@@ -14,9 +15,9 @@
 namespace BulletRender {
 namespace render {
 
-std::vector<std::shared_ptr<IRenderPass>> Renderer::s_pre;
-std::vector<std::shared_ptr<IRenderPass>> Renderer::s_overlay;
-std::vector<std::shared_ptr<IRenderPass>> Renderer::s_post;
+std::vector<Renderer::Entry> Renderer::s_pre;
+std::vector<Renderer::Entry> Renderer::s_overlay;
+std::vector<Renderer::Entry> Renderer::s_post;
 std::unique_ptr<FrameBuffer> Renderer::s_sceneFbo;
 FrameBuffer* Renderer::s_target = nullptr;
 unsigned Renderer::s_targetId = 0;
@@ -36,7 +37,7 @@ static constexpr int MAX_SPOT_SHADOW_MAPS = 3;
 static constexpr int MAX_POINT_LIGHTS = 3;
 static constexpr int MAX_SPOT_LIGHTS = 3;
 
-// one unit per material slot, shadow maps sit above them
+// unit per material slot, shadow maps above
 static constexpr unsigned DIFFUSE_UNIT = 0;
 static constexpr unsigned SPECULAR_UNIT = 1;
 static constexpr unsigned NORMAL_UNIT = 2;
@@ -93,7 +94,7 @@ static LightUniforms collectLights(const scene::Scene& scene)
             }
             case scene::LightType::Directional:
             {
-                // only first directional wins, rest ignored
+                // first directional only
                 if (!out.hasDirectional)
                 {
                     auto* d = static_cast<const scene::DirectionalLight*>(light.get());
@@ -165,7 +166,7 @@ void Renderer::init()
     {
         s_spotShadowFbos.emplace_back(std::make_unique<DepthFrameBuffer>(SPOT_SHADOW_SIZE, SPOT_SHADOW_SIZE, "SpotShadow" + std::to_string(i)));
     }
-    s_shadowShader = std::make_shared<GraphicsShader>(SHADOW_VERT_PATH, SHADOW_FRAG_PATH);
+    s_shadowShader = ShaderLoader::load("shadow");
 
     std::cout << "GL vendor:   " << glGetString(GL_VENDOR)   << "\n";
     std::cout << "GL renderer: " << glGetString(GL_RENDERER) << "\n";
@@ -207,7 +208,7 @@ void Renderer::resizeViewport(int width, int height)
 
 glm::ivec2 Renderer::getViewport()
 {
-    // a frame going into a texture is measured by it, not by the window
+    // size from target, not window
     if (s_target)
     {
         return {s_target->getWidth(), s_target->getHeight()};
@@ -220,28 +221,35 @@ float Renderer::getAspect()
 {
     const glm::ivec2 viewport = getViewport();
 
-    // minimized window reports zero height, square keeps the projection finite
+    // minimized window has zero height
     return viewport.y > 0 ? float(viewport.x) / float(viewport.y) : 1.0f;
 }
 
-void Renderer::registerPrePass(std::shared_ptr<IRenderPass> pass)
+void Renderer::insert(std::vector<Entry>& passes, std::shared_ptr<IRenderPass> pass, int order)
 {
-    s_pre.push_back(std::move(pass));
+    const auto place = std::find_if(passes.begin(), passes.end(), [order](const Entry& entry) { return entry.order > order; });
+
+    passes.insert(place, Entry{std::move(pass), order});
 }
 
-void Renderer::registerOverlayPass(std::shared_ptr<IRenderPass> pass)
+void Renderer::registerPrePass(std::shared_ptr<IRenderPass> pass, int order)
 {
-    s_overlay.push_back(std::move(pass));
+    insert(s_pre, std::move(pass), order);
 }
 
-void Renderer::registerPostPass(std::shared_ptr<IRenderPass> pass)
+void Renderer::registerOverlayPass(std::shared_ptr<IRenderPass> pass, int order)
 {
-    s_post.push_back(std::move(pass));
+    insert(s_overlay, std::move(pass), order);
+}
+
+void Renderer::registerPostPass(std::shared_ptr<IRenderPass> pass, int order)
+{
+    insert(s_post, std::move(pass), order);
 }
 
 void Renderer::renderTo(const scene::Scene& scene, FrameBuffer& target)
 {
-    // the scene buffer resolves post passes, it has to match what is being drawn into
+    // must match target size
     if (s_sceneFbo)
     {
         s_sceneFbo->resize(target.getWidth(), target.getHeight());
@@ -268,12 +276,12 @@ void Renderer::render(const scene::Scene& scene)
     // ShadowPass first, fills depth maps for shadow-casting lights
     renderShadowPass(scene);
 
-    // restore main viewport after shadow pass changed it
+    // restore viewport after shadow pass
     int viewportW, viewportH;
     app::Window::getSize(viewportW, viewportH);
     glViewport(0, 0, viewportW, viewportH);
 
-    // the caller bound a target, the frame is its size
+    // size from bound target
     if (s_target)
     {
         viewportW = s_target->getWidth();
@@ -281,9 +289,9 @@ void Renderer::render(const scene::Scene& scene)
         glViewport(0, 0, viewportW, viewportH);
     }
 
-    // inactive post-pass never resolves framebuffer, so scene goes straight to screen
+    // no post passes, straight to screen
     const bool hasActivePost = std::any_of(s_post.begin(), s_post.end(),
-        [](const std::shared_ptr<IRenderPass>& pass) { return pass && pass->isActive(); });
+        [](const Entry& entry) { return entry.pass && entry.pass->isActive(); });
 
     bool useFramebuffer = hasActivePost && s_sceneFbo;
 
@@ -292,7 +300,7 @@ void Renderer::render(const scene::Scene& scene)
         s_sceneFbo->bind();
     }
 
-    // shadow pass left its own buffers bound and cleared, frame starts here
+    // clear after shadow pass
     glClearColor(s_backgroundColor.r, s_backgroundColor.g, s_backgroundColor.b, s_backgroundColor.a);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -300,12 +308,12 @@ void Renderer::render(const scene::Scene& scene)
     {
         const utils::DebugGroup group("Pre");
 
-        for (auto& p : s_pre)
+        for (const Entry& entry : s_pre)
         {
-            if (p->isActive())
+            if (entry.pass->isActive())
             {
-                const utils::DebugGroup pass(p->getName());
-                p->render(scene);
+                const utils::DebugGroup pass(entry.pass->getName());
+                entry.pass->render(scene);
             }
         }
     }
@@ -324,12 +332,12 @@ void Renderer::render(const scene::Scene& scene)
         // PostPass
         const utils::DebugGroup group("Post");
 
-        for (auto& p : s_post)
+        for (const Entry& entry : s_post)
         {
-            if (p->isActive())
+            if (entry.pass->isActive())
             {
-                const utils::DebugGroup pass(p->getName());
-                p->render(scene);
+                const utils::DebugGroup pass(entry.pass->getName());
+                entry.pass->render(scene);
             }
         }
     }
@@ -338,12 +346,12 @@ void Renderer::render(const scene::Scene& scene)
     {
         const utils::DebugGroup group("Overlay");
 
-        for (auto& p : s_overlay)
+        for (const Entry& entry : s_overlay)
         {
-            if (p->isActive())
+            if (entry.pass->isActive())
             {
-                const utils::DebugGroup pass(p->getName());
-                p->render(scene);
+                const utils::DebugGroup pass(entry.pass->getName());
+                entry.pass->render(scene);
             }
         }
     }
@@ -356,7 +364,6 @@ static void renderSceneDepthOnly(const scene::Scene& scene, GraphicsShader& shad
 
     for (const auto& object : scene.getObjects())
     {
-        // hidden object casts no shadow either, it would give itself away
         if (!object || !object->isVisible()) continue;
         const scene::Model* model = object->getModel().get();
         if (!model) continue;
@@ -389,7 +396,7 @@ void Renderer::renderShadowPass(const scene::Scene& scene)
         glViewport(0, 0, s_dirShadowFbo->getWidth(), s_dirShadowFbo->getHeight());
         glClear(GL_DEPTH_BUFFER_BIT);
 
-        // front-face culling reduces self-shadowing acne on flat surfaces
+        // front culling reduces shadow acne
         glEnable(GL_CULL_FACE);
         glCullFace(GL_FRONT);
 
@@ -435,7 +442,7 @@ static GLenum toGl(TextureWrap wrap)
     }
 }
 
-// nearest has no mipmaps to walk, and only a texture built with them may ask for any
+// no mipmaps for nearest
 static void applySampler(Texture2D& texture, const Sampler& sampler)
 {
     const bool pixel = sampler.filter == TextureFilter::Pixel;
@@ -451,7 +458,6 @@ static void applySampler(Texture2D& texture, const Sampler& sampler)
     texture.setWrap(toGl(sampler.wrapU), toGl(sampler.wrapV));
 }
 
-// what one material slot is called on the shader side
 struct SlotUniforms {
     const char* sampler;
     const char* has;
@@ -466,7 +472,7 @@ constexpr SlotUniforms SPECULAR_SLOT{"uSpecularMap", "uHasSpecularMap", "uSpecul
 constexpr SlotUniforms NORMAL_SLOT{"uNormalMap", "uHasNormalMap", "uNormalOffset", "uNormalScale", "uNormalFlip", NORMAL_UNIT};
 constexpr SlotUniforms EMISSIVE_SLOT{"uEmissiveMap", "uHasEmissiveMap", "uEmissiveOffset", "uEmissiveScale", "uEmissiveFlip", EMISSIVE_UNIT};
 
-// empty slot still says so, shader falls back to the plain colour
+// empty slot, plain color fallback
 static void bindSlot(GraphicsShader& shader, const TextureSlot& slot, const SlotUniforms& uniforms)
 {
     shader.setInt(uniforms.has, slot.empty() ? 0 : 1);
@@ -553,14 +559,14 @@ void Renderer::renderBasePass(const scene::Scene& scene)
         return;
     }
 
-    // pre passes leave depth however they pleased, geometry needs it plain
+    // reset depth state after pre passes
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LESS);
     glDepthMask(GL_TRUE);
 
     LightUniforms lights = collectLights(scene);
 
-    // solid ones first, then what blends, sorted back to front so overlaps read right
+    // solid first, blended back to front
     std::vector<const scene::SceneObject*> queue;
 
     for (const auto& object : scene.getObjects())
@@ -573,7 +579,7 @@ void Renderer::renderBasePass(const scene::Scene& scene)
 
     const glm::vec3 eye = cam->getPosition();
 
-    // how far object stands, its origin stands in for whole of it
+    // distance to origin
     const auto distance = [&eye](const scene::SceneObject* object) {
         return glm::distance2(eye, glm::vec3(object->getTransform().getMatrix()[3]));
     };
@@ -582,7 +588,6 @@ void Renderer::renderBasePass(const scene::Scene& scene)
         const bool leftBlends = left->getMaterial().isBlended();
         const bool rightBlends = right->getMaterial().isBlended();
 
-        // solid ones keep order they came in, only blended ones need sorting
         if (leftBlends != rightBlends)
         {
             return !leftBlends;
@@ -597,7 +602,7 @@ void Renderer::renderBasePass(const scene::Scene& scene)
     {
         const utils::DebugGroup draw(object->getModel()->getName());
 
-        // blended ones still write depth, passes reading it would lose them otherwise
+        // blended still write depth for later passes
         if (!blending && object->getMaterial().isBlended())
         {
             blending = true;
@@ -614,7 +619,6 @@ void Renderer::renderBasePass(const scene::Scene& scene)
             continue;
         }
 
-        // surface seen from inside shows backs of its faces
         if (material.doubleSided)
         {
             glDisable(GL_CULL_FACE);
@@ -657,10 +661,10 @@ void Renderer::renderBasePass(const scene::Scene& scene)
         }
     }
 
-    // culling is a material's own business, pass leaves it as it found it
+    // restore culling
     glEnable(GL_CULL_FACE);
 
-    // restore whatever blended run turned on
+    // restore blending
     if (blending)
     {
         glDisable(GL_BLEND);

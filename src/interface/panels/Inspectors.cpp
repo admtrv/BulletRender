@@ -9,11 +9,13 @@
 #include "render/MaterialImport.h"
 #include "render/textures/TextureLoader.h"
 #include "scene/models/ModelLoader.h"
+#include "utils/File.h"
 
 #include "imgui.h"
 
 #include <algorithm>
 #include <cstring>
+#include <filesystem>
 
 namespace BulletRender {
 namespace interface {
@@ -33,7 +35,7 @@ constexpr float CONE_ANGLE_MAXIMUM = 89.0f;
 // camera
 constexpr float FOV_MINIMUM = 10.0f;
 constexpr float FOV_MAXIMUM = 120.0f;
-constexpr float CLIP_MINIMUM = 0.01f;           // near at zero collapses depth precision
+constexpr float CLIP_MINIMUM = 0.01f;     // zero collapses depth precision
 constexpr float CLIP_MAXIMUM = 5000.0f;
 constexpr float FLY_SPEED_MAXIMUM = 50.0f;
 constexpr float ORBIT_RADIUS_MINIMUM = 0.1f;
@@ -43,7 +45,7 @@ constexpr float ORBIT_RADIUS_MAXIMUM = 200.0f;
 constexpr float SHININESS_MINIMUM = 1.0f;
 constexpr float SHININESS_MAXIMUM = 256.0f;
 
-// uv, tiling below one stretches the picture, offset past one wraps back round
+// uv
 constexpr float UV_DRAG_SPEED = 0.01f;
 constexpr float UV_SCALE_MINIMUM = 0.01f;
 constexpr float UV_SCALE_MAXIMUM = 64.0f;
@@ -64,7 +66,21 @@ static const char* cameraTypeName(scene::CameraType type)
     return CAMERA_TYPE_NAMES[static_cast<int>(type)];
 }
 
-// editable display name, every entity has one
+static std::shared_ptr<render::Texture2D> loadTexture(const std::string& path)
+{
+    const std::vector<unsigned char> bytes = utils::readFile(path).value_or(std::vector<unsigned char>{});
+
+    return render::TextureLoader::upload(render::TextureLoader::decode(bytes, path));
+}
+
+static std::shared_ptr<scene::Model> loadModel(const std::string& path)
+{
+    const std::string text = utils::readText(path).value_or("");
+    const std::string materials = utils::readText(std::filesystem::path(path).replace_extension(".mtl").string()).value_or("");
+
+    return scene::ModelLoader::upload(scene::ModelLoader::decode(text, materials, path), path);
+}
+
 static void nameField(scene::Named& named)
 {
     std::string name = named.getName();
@@ -181,7 +197,7 @@ void Editor::drawLightInspector(scene::Light& light)
         light.setIntensity(intensity);
     }
 
-    // only these two reach shadow pass, flag does nothing elsewhere
+    // shadow casters only
     const scene::LightType type = light.getType();
     if (type == scene::LightType::Directional || type == scene::LightType::Spot)
     {
@@ -251,10 +267,10 @@ void Editor::drawLightInspector(scene::Light& light)
                 spot.setDirection(direction);
             }
 
-            // cones stored as cosines, edited as degrees
+            // cosine <-> degrees
             float inner = glm::degrees(std::acos(spot.getInnerCos()));
             float outer = glm::degrees(std::acos(spot.getOuterCos()));
-            // both rows draw every frame, short circuit makes one flicker
+            // no short circuit, both rows must draw
             bool conesChanged = dragScalarField("Inner angle", inner, 0.0f, outer, "%.1f");
             conesChanged |= dragScalarField("Outer angle", outer, inner, CONE_ANGLE_MAXIMUM, "%.1f");
 
@@ -300,7 +316,7 @@ void Editor::drawCameraInspector(scene::Camera& camera, size_t index)
 
     ImGui::Separator();
 
-    // controlled camera rewrites own pose every frame, editing fights input
+    // pose owned by controller
     const bool driven = active && camera.getType() != scene::CameraType::Static;
     ImGui::BeginDisabled(driven);
 
@@ -318,7 +334,7 @@ void Editor::drawCameraInspector(scene::Camera& camera, size_t index)
         camera.setFov(fov);
     }
 
-    // near stays in front of eye and behind far, else projection degenerates
+    // near < far, else degenerate projection
     float zNear = camera.getNear();
     float zFar = camera.getFar();
 
@@ -395,7 +411,7 @@ void Editor::drawTransformInspector(scene::Transform& transform)
         transform.setLocalPosition(position);
     }
 
-    // quaternions cannot be edited by hand, euler angles are editable form
+    // quaternion <-> euler degrees
     glm::vec3 euler = glm::degrees(glm::eulerAngles(transform.getLocalRotation()));
     if (dragVector3("Rotation", euler, DRAG_SPEED_ROTATION, 0.0f, 0.0f, "%.1f"))
     {
@@ -448,8 +464,7 @@ void Editor::drawModelInspector(scene::SceneObject& object)
             break;
 
         case AssetAction::Load:
-            // loaded geometry joins scene and goes to selected object
-            if (std::shared_ptr<scene::Model> model = scene::ModelLoader::upload(scene::ModelLoader::read(m_modelField.path), m_modelField.path))
+            if (std::shared_ptr<scene::Model> model = loadModel(m_modelField.path))
             {
                 object.setModel(std::move(model));
                 m_modelField.error.clear();
@@ -465,7 +480,6 @@ void Editor::drawModelInspector(scene::SceneObject& object)
     }
 }
 
-// what each slot is called, in the order the inspector lays them out
 static const char* const SLOT_LABELS[MATERIAL_SLOT_COUNT] = {"Diffuse", "Specular", "Normal", "Emissive"};
 
 static const char* const SHADING_NAMES[] = {"Lit", "Unlit"};
@@ -480,7 +494,6 @@ void Editor::drawMaterialInspector(render::Material& material)
         return;
     }
 
-    // naming a file fills the fields below once, nothing reads it again afterwards
     switch (assetField("Source", m_sourceField.path[0] ? fileName(m_sourceField.path) : "None", m_sourceField.path[0] != '\0', m_sourceField))
     {
         case AssetAction::Clear:
@@ -507,13 +520,12 @@ void Editor::drawMaterialInspector(render::Material& material)
     dragColor3("Diffuse", material.diffuse);
     drawSlot(SLOT_LABELS[0], material.diffuseTexture, m_slotFields[0]);
 
-    // light shapes nothing on a flat picture, these terms would sit dead
+    // unlit ignores lighting terms
     if (lit)
     {
         dragColor3("Specular", material.specular);
         drawSlot(SLOT_LABELS[1], material.specularTexture, m_slotFields[1]);
 
-        // tight highlight only shows at right angle, low values make specular obvious
         dragScalarField("Shininess", material.shininess, SHININESS_MINIMUM, SHININESS_MAXIMUM, "%.0f");
 
         drawSlot(SLOT_LABELS[2], material.normalTexture, m_slotFields[2]);
@@ -537,10 +549,10 @@ void Editor::drawMaterialInspector(render::Material& material)
     checkboxField("Double Sided", material.doubleSided);
 }
 
-// only what the file names is taken, an empty entry leaves its slot as it stands
+// empty entry keeps slot
 void Editor::importMaterial(render::Material& material, const std::string& path)
 {
-    const std::vector<render::MaterialImport> imported = render::readMtl(path);
+    const std::vector<render::MaterialImport> imported = render::decodeMtl(utils::readText(path).value_or(""), std::filesystem::path(path).parent_path().string());
 
     if (imported.empty())
     {
@@ -565,13 +577,12 @@ void Editor::importMaterial(render::Material& material, const std::string& path)
     {
         auto& [target, texturePath] = slots[slot];
 
-        target->texture = texturePath->empty() ? nullptr : render::TextureLoader::upload(render::TextureLoader::read(*texturePath));
+        target->texture = texturePath->empty() ? nullptr : loadTexture(*texturePath);
 
         std::snprintf(m_slotFields[slot].path, sizeof(m_slotFields[slot].path), "%s", texturePath->c_str());
     }
 }
 
-// one picture with how it is read and what part of it is taken
 void Editor::drawSlot(const char* label, render::TextureSlot& slot, AssetFieldState& state)
 {
     ImGui::PushID(label);
@@ -584,7 +595,7 @@ void Editor::drawSlot(const char* label, render::TextureSlot& slot, AssetFieldSt
             break;
 
         case AssetAction::Load:
-            slot.texture = render::TextureLoader::upload(render::TextureLoader::read(state.path));
+            slot.texture = loadTexture(state.path);
             state.error = slot.texture ? std::string{} : "failed to load " + std::string(state.path);
             break;
 
@@ -592,7 +603,6 @@ void Editor::drawSlot(const char* label, render::TextureSlot& slot, AssetFieldSt
             break;
     }
 
-    // settings belong to what was taken, an empty slot has nothing to read
     if (!slot.empty())
     {
         ImGui::Indent();

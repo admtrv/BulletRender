@@ -17,8 +17,6 @@
 namespace BulletRender {
 namespace render {
 
-#define LINES_VERT_PATH "assets/shaders/lines.vert.glsl"
-#define LINES_FRAG_PATH "assets/shaders/lines.frag.glsl"
 
 struct LineVertex {
     glm::vec3 pos;
@@ -30,9 +28,9 @@ public:
     Lines(float thicknessPx = 2.0f);
     ~Lines();
 
-    // API for frame
+    // frame
     void setThickness(float px);
-    void setDepthTest(bool enabled) { m_depthTest = enabled; }                      // off makes lines show through geometry
+    void setDepthTest(bool enabled) { m_depthTest = enabled; }     // off shows lines through geometry
     void addLine(const glm::vec3& a, const glm::vec3& b, const glm::vec3& color);
     void addPolyline(const std::vector<glm::vec3>& pts, const glm::vec3& color);
 

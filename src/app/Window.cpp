@@ -68,7 +68,20 @@ bool Window::init(const WindowConfig& cfg)
     // resizable
     glfwWindowHint(GLFW_RESIZABLE, cfg.resizable ? GLFW_TRUE : GLFW_FALSE);
 
-    s_Window = glfwCreateWindow(cfg.width, cfg.height, cfg.title.c_str(), nullptr, nullptr);
+    // fullscreen keeps desktop mode
+    GLFWmonitor* monitor = cfg.fullscreen ? glfwGetPrimaryMonitor() : nullptr;
+    int width = cfg.width;
+    int height = cfg.height;
+
+    if (monitor)
+    {
+        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+
+        width = mode->width;
+        height = mode->height;
+    }
+
+    s_Window = glfwCreateWindow(width, height, cfg.title.c_str(), monitor, nullptr);
     s_title = cfg.title;
 
     if (!s_Window)
@@ -167,7 +180,7 @@ void Window::setCursorMode(CursorMode mode)
 
     glfwSetInputMode(s_Window, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
 
-    // raw motion skips the desktop acceleration curve, only meaningful while captured
+    // no desktop acceleration, captured only
     if (glfwRawMouseMotionSupported())
     {
         glfwSetInputMode(s_Window, GLFW_RAW_MOUSE_MOTION, captured ? GLFW_TRUE : GLFW_FALSE);

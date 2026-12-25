@@ -10,10 +10,6 @@
 #include "scene/Scene.h"
 #include "utils/Time.h"
 
-#include "imgui.h"
-#include "backends/imgui_impl_glfw.h"
-#include "backends/imgui_impl_opengl3.h"
-
 #include <functional>
 #include <glm/glm.hpp>
 
@@ -28,14 +24,13 @@ public:
 
     // hooks
     void setBeforeFrame(std::function<void()> callback) { m_beforeFrame = std::move(callback); }
+    void setAfterFrame(std::function<void()> callback) { m_afterFrame = std::move(callback); }
+    void setFrameHooks(std::function<void()> begin, std::function<void()> end) { m_beginFrame = std::move(begin); m_endFrame = std::move(end); }
 
-    // panels dock to each other, off by default
-    static void setDocking(bool enabled) { s_docking = enabled; }
-
-    // the loop draws the scene to the window, off when the caller draws it into its own targets
+    // off if caller draws into own targets
     static void setDrawScene(bool enabled) { s_drawScene = enabled; }
 
-    // zero means unlimited
+    // zero = unlimited
     static void setFrameRateLimit(int fps) { s_frameRateLimit = fps; }
     static int getFrameRateLimit() { return s_frameRateLimit; }
 
@@ -44,8 +39,10 @@ private:
 
     scene::Scene& m_scene;
     std::function<void()> m_beforeFrame;
+    std::function<void()> m_afterFrame;
+    std::function<void()> m_beginFrame;
+    std::function<void()> m_endFrame;
     static int s_frameRateLimit;
-    static bool s_docking;
     static bool s_drawScene;
 };
 

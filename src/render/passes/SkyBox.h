@@ -15,8 +15,6 @@
 namespace BulletRender {
 namespace render {
 
-#define SKYBOX_VERT_PATH "assets/shaders/skybox.vert.glsl"
-#define SKYBOX_FRAG_PATH "assets/shaders/skybox.frag.glsl"
 
 // classic inside-out cube skybox
 class SkyBox final : public IRenderPass {

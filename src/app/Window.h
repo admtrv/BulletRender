@@ -12,11 +12,15 @@
 struct GLFWwindow;
 
 namespace BulletRender {
+
+// fwd
+namespace interface { class ImGuiLayer; }
+
 namespace app {
 
 enum class CursorMode {
-    Normal,     // visible, free to leave the window
-    Captured    // hidden and locked, for looking around
+    Normal,
+    Captured    // hidden and locked
 };
 
 struct WindowConfig {
@@ -26,9 +30,10 @@ struct WindowConfig {
     bool resizable;
     bool vsync;             // 1 - vsync on, 0 - vsync off (unlimited fps)
     bool preferHighPerfGpu; // hint drivers to pick discrete GPU on hybrid systems
+    bool fullscreen;        // ignores size
 
-    explicit WindowConfig(int w = 800, int h = 600, std::string t = "BulletRender", bool r = true, bool v = false, bool hp = true)
-        : width(w), height(h), title(std::move(t)), resizable(r), vsync(v), preferHighPerfGpu(hp) {}
+    explicit WindowConfig(int w = 800, int h = 600, std::string t = "BulletRender", bool r = true, bool v = false, bool hp = true, bool f = false)
+        : width(w), height(h), title(std::move(t)), resizable(r), vsync(v), preferHighPerfGpu(hp), fullscreen(f) {}
 };
 
 class Window {
@@ -50,7 +55,7 @@ public:
     static void setSize(int width, int height);
 
     // title
-    static const std::string& getTitle() { return s_title; }    // glfw keeps none of its own
+    static const std::string& getTitle() { return s_title; }    // no getter in glfw
     static void setTitle(const std::string& title);
 
     // resizable
@@ -66,10 +71,9 @@ public:
     static CursorMode getCursorMode();
 
 private:
-    friend class Loop;              // imgui binds to the raw handle
-    friend class utils::Input;      // user input reaches callers through Input
+    friend class interface::ImGuiLayer;     // raw handle for imgui
+    friend class utils::Input;              // raw handle for input
 
-    // window owns the handle glfw needs, Input is the door for callers
     static bool isKeyDown(utils::InputKey key);
     static bool isMouseDown(utils::MouseButton button);
     static void getCursorPos(double& x, double& y);

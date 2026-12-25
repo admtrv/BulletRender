@@ -12,10 +12,10 @@
 namespace BulletRender {
 namespace scene {
 
-// wavefront obj, geometry only, .mtl beside it is material importer's business
+// wavefront obj, geometry only
 class ObjLoader {
 public:
-    static std::vector<MeshData> read(const std::string& path);
+    static std::vector<MeshData> decode(const std::string& text, const std::string& materials, const std::string& name);
 };
 
 } // namespace scene

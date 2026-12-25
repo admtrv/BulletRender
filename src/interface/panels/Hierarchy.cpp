@@ -14,17 +14,14 @@ namespace interface {
 // payload id for reparenting drags
 constexpr const char* OBJECT_DRAG_TYPE = "BR_OBJECT";
 
-// marks camera frame is rendered through
 constexpr const char* ACTIVE_MARKER = "*";
 
-// label width drives where button sits
 constexpr const char* ADD_BUTTON_LABEL = "Add";
 
 void Editor::drawHierarchy()
 {
     ImGui::TextUnformatted("Hierarchy");
 
-    // button shares caption line, pinned right
     const float buttonWidth = ImGui::CalcTextSize(ADD_BUTTON_LABEL).x + ImGui::GetStyle().FramePadding.x * 2.0f;
     ImGui::SameLine(ImGui::GetContentRegionAvail().x - buttonWidth + ImGui::GetCursorPosX());
 
@@ -37,7 +34,7 @@ void Editor::drawHierarchy()
         return;
     }
 
-    // three independent trees, one per entity kind
+    // one tree per entity kind
     drawObjectSection();
     ImGui::Separator();
 
@@ -53,7 +50,7 @@ void Editor::drawObjectSection()
 {
     const std::vector<std::shared_ptr<scene::SceneObject>>& objects = m_scene.getObjects();
 
-    // own tree, guides start fresh instead of hanging off shared root
+    // own tree, fresh guides
     m_tree.reset();
 
     if (m_tree.row("Objects", "Objects", true, false, true, m_objectsFolded))
@@ -65,7 +62,7 @@ void Editor::drawObjectSection()
         m_objectsFolded = !m_objectsFolded;
     }
 
-    // dropping onto header detaches object back to scene root
+    // drop on header -> scene root
     if (ImGui::BeginDragDropTarget())
     {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(OBJECT_DRAG_TYPE))
@@ -81,7 +78,7 @@ void Editor::drawObjectSection()
         return;
     }
 
-    // only roots start branch, children reached through parent
+    // roots only, children through parent
     size_t lastRoot = objects.size();
     for (size_t i = 0; i < objects.size(); ++i)
     {
@@ -161,7 +158,6 @@ void Editor::drawCameraSection()
         const bool last = i + 1 == cameras.size();
         const bool active = cameras[i].get() == m_scene.getActiveCamera();
 
-        // active one marked with symbol, name stays clean
         const std::string label = active ? cameras[i]->getName() + " " + ACTIVE_MARKER
                                          : cameras[i]->getName();
 
@@ -196,7 +192,7 @@ void Editor::drawObjectNode(scene::SceneObject& object, size_t index, bool last)
 
     ImGui::PushID(static_cast<int>(index));
 
-    // hidden objects stay listed, dimmed
+    // hidden objects dimmed
     const bool hidden = !object.isVisible();
     if (hidden)
     {
@@ -227,7 +223,6 @@ void Editor::drawObjectNode(scene::SceneObject& object, size_t index, bool last)
         m_selection = {SelectionType::Object, index};
     }
 
-    // drag object onto another to reparent
     if (ImGui::BeginDragDropSource())
     {
         scene::SceneObject* payload = &object;
@@ -240,7 +235,7 @@ void Editor::drawObjectNode(scene::SceneObject& object, size_t index, bool last)
     {
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(OBJECT_DRAG_TYPE))
         {
-            // setParent refuses cycles, bad drop is ignored
+            // setParent refuses cycles
             scene::SceneObject* dragged = *static_cast<scene::SceneObject**>(payload->Data);
             if (dragged != &object)
             {
@@ -252,7 +247,6 @@ void Editor::drawObjectNode(scene::SceneObject& object, size_t index, bool last)
 
     if (!leaf && !collapsed)
     {
-        // row shape decides whether trunk keeps running under children
         m_tree.push(last);
 
         for (size_t i = 0; i < children.size(); ++i)
@@ -283,7 +277,6 @@ void Editor::drawCreateMenu()
         return;
     }
 
-    // only primitives, geometry from disk is picked in inspector
     if (ImGui::BeginMenu("Object"))
     {
         if (ImGui::MenuItem("Box"))

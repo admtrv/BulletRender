@@ -12,7 +12,7 @@
 namespace BulletRender {
 namespace render {
 
-// what .mtl entry says, paths absolute so caller may load them straight away
+// .mtl entry, absolute paths
 struct MaterialImport {
     std::string name;
 
@@ -27,8 +27,7 @@ struct MaterialImport {
     std::string emissiveTexture;
 };
 
-// reads .mtl, caller fills material itself, so no file reaches surface unasked
-std::vector<MaterialImport> readMtl(const std::string& path);
+std::vector<MaterialImport> decodeMtl(const std::string& text, const std::string& directory);
 
 } // namespace render
 } // namespace BulletRender

@@ -16,14 +16,14 @@ namespace render {
 
 constexpr int CHANNELS = 4;
 
-// six files share folder, which names set better than first of them
+// folder names whole set
 static std::string folderOf(const std::string& path)
 {
     const size_t slash = path.find_last_of("/\\");
     return slash == std::string::npos ? path : path.substr(0, slash);
 }
 
-// where each face sits in cross:
+// cross layout:
 //          [+Y]
 //   [-X][+Z][+X][-Z]
 //          [-Y]
@@ -41,29 +41,29 @@ static constexpr Cell CROSS_CELLS[CUBE_FACE_COUNT] = {
     {3, 1}      // -Z
 };
 
-CubeMapPixels CubeMapLoader::readFaces(const std::array<std::string, CUBE_FACE_COUNT>& paths, const CubeMapConfig& cfg)
+CubeMapPixels CubeMapLoader::decodeFaces(const std::array<std::vector<unsigned char>, CUBE_FACE_COUNT>& bytes, const std::array<std::string, CUBE_FACE_COUNT>& names, const CubeMapConfig& cfg)
 {
     CubeMapPixels pixels;
     pixels.config = cfg;
-    pixels.path = folderOf(paths[0]);
+    pixels.path = folderOf(names[0]);
 
-    // readers run side by side, so flip must not reach past this one
+    // thread local, parallel decode
     stbi_set_flip_vertically_on_load_thread(cfg.flipVertically ? 1 : 0);
 
     for (int face = 0; face < CUBE_FACE_COUNT; face++)
     {
         int width = 0, height = 0, channels = 0;
-        stbi_uc* read = stbi_load(paths[face].c_str(), &width, &height, &channels, CHANNELS);
+        stbi_uc* read = stbi_load_from_memory(bytes[face].data(), int(bytes[face].size()), &width, &height, &channels, CHANNELS);
 
         if (!read)
         {
-            std::cerr << "cubemap face read failed: " << paths[face] << " (" << stbi_failure_reason() << ")\n";
+            std::cerr << "cubemap face decode failed: " << names[face] << " (" << stbi_failure_reason() << ")\n";
             return {};
         }
 
         if (width != height || (pixels.faceSize != 0 && width != pixels.faceSize))
         {
-            std::cerr << "cubemap face expects square of one size, got " << width << "x" << height << ": " << paths[face] << "\n";
+            std::cerr << "cubemap face expects square of one size, got " << width << "x" << height << ": " << names[face] << "\n";
             stbi_image_free(read);
             return {};
         }
@@ -77,20 +77,20 @@ CubeMapPixels CubeMapLoader::readFaces(const std::array<std::string, CUBE_FACE_C
     return pixels;
 }
 
-CubeMapPixels CubeMapLoader::readCross(const std::string& path, const CubeMapConfig& cfg)
+CubeMapPixels CubeMapLoader::decodeCross(const std::vector<unsigned char>& bytes, const std::string& name, const CubeMapConfig& cfg)
 {
     CubeMapPixels pixels;
     pixels.config = cfg;
-    pixels.path = path;
+    pixels.path = name;
 
     stbi_set_flip_vertically_on_load_thread(cfg.flipVertically ? 1 : 0);
 
     int width = 0, height = 0, channels = 0;
-    stbi_uc* read = stbi_load(path.c_str(), &width, &height, &channels, CHANNELS);
+    stbi_uc* read = stbi_load_from_memory(bytes.data(), int(bytes.size()), &width, &height, &channels, CHANNELS);
 
     if (!read)
     {
-        std::cerr << "cubemap cross read failed: " << path << " (" << stbi_failure_reason() << ")\n";
+        std::cerr << "cubemap cross decode failed: " << name << " (" << stbi_failure_reason() << ")\n";
         return {};
     }
 

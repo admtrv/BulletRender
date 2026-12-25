@@ -3,6 +3,7 @@
  */
 
 #include "Grid.h"
+#include "render/ShaderLoader.h"
 
 #include "render/Renderer.h"
 
@@ -15,7 +16,7 @@ namespace render {
 Grid::Grid(bool enabled) {
     m_enabled = enabled;
 
-    m_prog = std::make_shared<GraphicsShader>(VERT_PATH, FRAG_PATH);
+    m_prog = ShaderLoader::load("grid");
     glGenVertexArrays(1, &m_Vao);
 }
 

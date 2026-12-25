@@ -6,25 +6,21 @@
 
 #include "imgui.h"
 
-#include <string>
+#include <string_view>
 
 namespace BulletRender {
 namespace interface {
 
-// ui typeface, glyph ranges and scale in one place
+std::string_view builtinFont(std::string_view name);     // by file name, empty if unknown
+
 class Fonts {
 public:
-    // scales whole ui, glyphs rasterised on demand so text stays sharp
     static void setScale(float scale);
-
-    // loads face on first call, needs live imgui context, call between frames
-    static void apply();
+    static void apply();     // between frames, needs imgui context
 
     static float getScale() { return s_scale; }
 
 private:
-    static ImFont* build(float sizePixels);
-
     static float s_scale;
     static bool s_loaded;
 };

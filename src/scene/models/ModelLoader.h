@@ -13,7 +13,7 @@
 namespace BulletRender {
 namespace scene {
 
-// one mesh, before gl has buffer for it
+// decoded, before upload
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<unsigned> indices;
@@ -21,7 +21,7 @@ struct MeshData {
 
 class ModelLoader {
 public:
-    static std::vector<MeshData> read(const std::string& path);
+    static std::vector<MeshData> decode(const std::string& text, const std::string& materials, const std::string& name);
     static std::shared_ptr<Model> upload(const std::vector<MeshData>& meshes, const std::string& path = {});
 };
 

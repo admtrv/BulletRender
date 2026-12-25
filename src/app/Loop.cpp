@@ -11,12 +11,11 @@ namespace BulletRender {
 namespace app {
 
 int Loop::s_frameRateLimit = 0;
-bool Loop::s_docking = false;
 bool Loop::s_drawScene = true;
 
 void Loop::waitForFrameLimit(double frameStart)
 {
-    // vsync already paces swap, second limiter would add stutter
+    // vsync already paces swap
     if (s_frameRateLimit <= 0 || Window::isVSync())
     {
         return;
@@ -31,25 +30,7 @@ void Loop::waitForFrameLimit(double frameStart)
     }
 }
 
-Loop::Loop(scene::Scene& scene) : m_scene(scene)
-{
-    // initialize ImGui
-    IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
-    ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-
-    if (s_docking)
-    {
-        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-    }
-
-    ImGui::StyleColorsDark();
-
-    // initialize backends
-    ImGui_ImplGlfw_InitForOpenGL(Window::get(), true);
-    ImGui_ImplOpenGL3_Init(config::GLSLVersion);
-}
+Loop::Loop(scene::Scene& scene) : m_scene(scene) {}
 
 void Loop::run(const std::function<void(float)>& update)
 {
@@ -67,22 +48,10 @@ void Loop::run(const std::function<void(float)>& update)
             m_beforeFrame();
         }
 
-        // captured cursor still reports, interface would light up under nothing
-        ImGuiIO& io = ImGui::GetIO();
-
-        if (Window::getCursorMode() == CursorMode::Captured)
+        if (m_beginFrame)
         {
-            io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+            m_beginFrame();
         }
-        else
-        {
-            io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
-        }
-
-        // ImGui new frame
-        ImGui_ImplOpenGL3_NewFrame();
-        ImGui_ImplGlfw_NewFrame();
-        ImGui::NewFrame();
 
         if (update)
         {
@@ -102,19 +71,20 @@ void Loop::run(const std::function<void(float)>& update)
             render::Renderer::render(m_scene);
         }
 
-        // render ImGui
-        ImGui::Render();
-        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (m_endFrame)
+        {
+            m_endFrame();
+        }
 
         Window::swapBuffers();
 
+        if (m_afterFrame)
+        {
+            m_afterFrame();
+        }
+
         waitForFrameLimit(frameStart);
     }
-
-    // cleanup ImGui
-    ImGui_ImplOpenGL3_Shutdown();
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
 }
 
 } // namespace app

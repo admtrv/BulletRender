@@ -15,21 +15,21 @@ namespace render {
 
 constexpr int CHANNELS = 4;
 
-TexturePixels TextureLoader::read(const std::string& path, const TextureLoadOptions& options)
+TexturePixels TextureLoader::decode(const std::vector<unsigned char>& bytes, const std::string& name, const TextureLoadOptions& options)
 {
     TexturePixels pixels;
     pixels.options = options;
-    pixels.path = path;
+    pixels.path = name;
 
-    // readers run side by side, so this must not reach past the one asking
+    // thread local, parallel decode
     stbi_set_flip_vertically_on_load_thread(options.flipVertically ? 1 : 0);
 
     int channels = 0;
-    stbi_uc* read = stbi_load(path.c_str(), &pixels.width, &pixels.height, &channels, CHANNELS);
+    stbi_uc* read = stbi_load_from_memory(bytes.data(), int(bytes.size()), &pixels.width, &pixels.height, &channels, CHANNELS);
 
     if (!read)
     {
-        std::cerr << "texture read failed: " << path << " (" << stbi_failure_reason() << ")\n";
+        std::cerr << "texture decode failed: " << name << " (" << stbi_failure_reason() << ")\n";
         return pixels;
     }
 
